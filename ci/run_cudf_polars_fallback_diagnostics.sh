@@ -25,14 +25,16 @@ if [[ "${1:-}" == "--audit" || "${1:-}" == "--publish-audit" ]]; then
 fi
 output_dir="${1:-cudf-polars-fallback-diagnostics}"
 
-# The shared test workflows upload RAPIDS_ARTIFACTS_DIR even after test failures.
-# Download the reports of every attempt: rerunning failed jobs does not repeat
-# the jobs that passed, so their reports are from an earlier attempt. The
-# analyzer keeps only the reports of the latest job IDs.
-if ! aws s3 cp "$(rapids-s3-path)" "${report_dir}/" --recursive \
-    --exclude '*' \
-    --include "*.cudf-polars-fallback-${GITHUB_RUN_ID}-*.json" \
-    --only-show-errors; then
+# The shared test workflows upload RAPIDS_ARTIFACTS_DIR as a logs-<job id> artifact
+# even after test failures. Download the reports of every attempt: rerunning failed
+# jobs does not repeat the jobs that passed, so their reports are from an earlier
+# attempt. The analyzer keeps only the reports of the latest job IDs.
+download_dir=$(mktemp -d)
+if gh run download "${GITHUB_RUN_ID}" --repo "${GITHUB_REPOSITORY}" \
+    --pattern 'logs-*' --dir "${download_dir}"; then
+    find "${download_dir}" -name "cudf-polars-fallback-${GITHUB_RUN_ID}-*.json" \
+        -exec cp -t "${report_dir}/" {} +
+else
     fetch_status=1
 fi
 if ((fetch_status != 0 && ${#audit_args[@]} != 0)); then

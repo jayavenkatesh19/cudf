@@ -297,6 +297,20 @@ jobs:
         with:
           path: ${{ env.CPM_CACHE_DIR }}
           key: ${{ steps.cpm-cache-restore.outputs.cache-primary-key }}
+      - name: Upload additional artifacts to GitHub
+        id: upload-logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: logs-${{ job.check_run_id }}
+          path: ${{ env.RAPIDS_ARTIFACTS_DIR }}
+          if-no-files-found: ignore
+      - name: Link additional artifacts in the job summary
+        if: ${{ !cancelled() && steps.upload-logs.outputs.artifact-url != '' }}
+        env:
+          LOGS_URL: ${{ steps.upload-logs.outputs.artifact-url }}
+        run: |
+          echo "Build logs and reports: ${LOGS_URL}" >> "${GITHUB_STEP_SUMMARY}"
       - name: Upload build logs and diagnostics
         env:
           INPUTS_PACKAGE_FORMAT: ${{ inputs.package-format }}
